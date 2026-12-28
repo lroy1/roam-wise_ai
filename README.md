@@ -23,6 +23,7 @@ A personal, independent travel advisor: finds the best whole trip for the money,
 | [Nuitee Connect](https://connect.nuitee.com) | **Production** API key | Free for hotel searches | Hotels and villas. Needs a card on file for a production key. The sandbox key works but returns test rates |
 | [Amadeus Travel Builder](https://eu1.ironcladapp.com/public-launch/6aaa463f6f95614fe0f6db9d) | API key by email | Free beta | **Optional.** Limited seats, so apply early. Read the terms on the form for rules on storing prices and scheduled checks |
 | [Ignav](https://ignav.com/signup) | API key | 1,000 free requests, no card | Flights and open-destination search |
+| [Parallel](https://platform.parallel.ai) | API key | $5 credit a month with a card on file | **Optional.** Second opinion on hotels and Mallorca rentals. Use above the credit is charged to the card |
 
 ### Later
 
@@ -48,7 +49,7 @@ open -e .env   # paste your keys after the = signs, save, close
 npm run feasibility
 ```
 
-It uses at most 12 of your free Ignav requests, 5 Amadeus searches, 2 Nuitee searches and well under $0.50 of Claude, and books nothing. Checks without a key are skipped. To see what it will do first: `npm run feasibility:plan`.
+It uses at most 12 of your free Ignav requests, 5 Amadeus searches, 2 Nuitee searches, 6 Parallel searches (about $0.03, only if you add that key) and well under $0.50 of Claude, and books nothing. Checks without a key are skipped. To see what it will do first: `npm run feasibility:plan`.
 
 It ends with **GO** or **NOT YET** and saves `feasibility/results/latest.md`. Your keys are never written there, so it is safe to paste back to Claude. Git ignores both that folder and `.env`.
 

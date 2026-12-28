@@ -13,7 +13,8 @@ Read PROGRESS.md first. Update it, and any document your change makes wrong, in 
 - API keys stay server-side and out of Git, logs and error messages.
 - Reserve budget (`reserve_run_budget`) before every paid call. No unbounded loops.
 - SerpApi is dropped. Do not add it or another scraping reseller without asking Lavanya.
-- Ignav has not said where its data comes from. It must refuse to run when `APP_MODE=commercial`.
+- Ignav and Parallel have not said where their data comes from. Both must refuse to run when `APP_MODE=commercial`.
+- Parallel is optional. Do not store its results or use it for price watches until it confirms in writing that this is allowed.
 - Do not save Google Places names, addresses, hours or reviews. Place IDs only.
 - Do not bypass logins, CAPTCHAs or member-only pages.
 

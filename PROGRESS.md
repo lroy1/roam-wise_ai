@@ -6,6 +6,7 @@ Last updated: 2026-12-28
 
 - Provider access, prices and terms researched ([INTEGRATIONS.md](INTEGRATIONS.md))
 - SerpApi dropped; flights moved to Ignav and Amadeus Travel Builder, hotels and villas to Nuitee, in the plan and the data check
+- Parallel re-checked: added to the data check as an optional second opinion on hotels, rentals and flights
 - Requirements, architecture, roadmap and decisions written
 - Database schema drafted and tested on Postgres 16: queue recovery, spending caps, user isolation, duplicate-alert prevention
 - Feasibility check written and tested with invented fixtures

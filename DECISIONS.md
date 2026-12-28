@@ -15,10 +15,11 @@ Newest questions at the bottom. "Lavanya" means she decided; "Default" means a p
 | D9 | A basic price watch moves from Milestone 5 to Milestone 3 | History starts only when recording starts, and June is close | Default, differs from the brief | |
 | D10 | Claude refers to offers by ID and never writes prices | Makes invented prices structurally hard | Default | Never |
 | D11 | "Validated" deals need a real checkout or provider quote | Codes cannot honestly be tested automatically | Default | Never |
-| D12 | Flights: Amadeus Travel Builder first when available, Ignav for everything else. Parallel dropped | No single source covers every airline. Ignav is held to personal use until it names its source | Default, 2026-12-28 | After the data check, or if the Amadeus seat is refused |
+| D12 | Flights: Amadeus Travel Builder first when available, Ignav for everything else. Parallel Flights is a cross-check only | No single source covers every airline. Ignav is held to personal use until it names its source | Default, 2026-12-28 | After the data check, or if the Amadeus seat is refused |
 | D13 | No AI agent browsing Google or airline sites for prices | Terms, bot checks, cost, and misread prices | Default, 2026-12-28 | |
 | D14 | SerpApi dropped, and no other scraping reseller takes its place | Sign-up failed and Lavanya did not trust it. The rest of the plan covers most of its jobs | Lavanya (dropping it); Default (no substitute), 2026-12-28 | If villas prove too thin |
 | D15 | Open-destination search prices our own list of places | Needs no extra provider, and every price is live | Default, 2026-12-28 | |
+| D16 | Parallel is an optional second opinion on hotels and villas. Live display only, nothing stored, never required. Corrects the earlier rejection, which looked only at its flights | It compares sellers and lists rentals, but hides its source and restricts reuse of results | Proposed, 2026-12-28; Lavanya decides by adding a key or not | After the data check, or when Parallel answers on source and storage |
 
 ## Assumptions to correct if wrong
 

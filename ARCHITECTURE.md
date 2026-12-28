@@ -169,6 +169,7 @@ Rules the database itself enforces: money is whole cents; an offer needs a sourc
 |---|---|---|
 | Claude, 10 / 25 runs | about $5 | about $13 |
 | Ignav | $0 | under $1 |
+| Parallel, optional | $0 within its credit | $0 within its credit |
 | Supabase | $0 | $0 |
 | Azure, Resend, Nuitee, Google, Frankfurter | $0 expected | $0 expected |
 | **Total** | **about $5** | **about $14** |

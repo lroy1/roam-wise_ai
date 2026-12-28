@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from './check.mjs';
-import { priceBasis, checkLinks, searchUrls, stays } from './lib.mjs';
+import { priceBasis, checkLinks, searchUrls, stays, sellerStays } from './lib.mjs';
 
-const KEYS = { NUITEE_API_KEY: 'prod-secret-key', AMADEUS_API_KEY: 'ama-secret-key', IGNAV_API_KEY: 'ign-secret-key', ANTHROPIC_API_KEY: 'ant-secret-key' };
+const KEYS = { NUITEE_API_KEY: 'prod-secret-key', AMADEUS_API_KEY: 'ama-secret-key', IGNAV_API_KEY: 'ign-secret-key', PARALLEL_API_KEY: 'par-secret-key', ANTHROPIC_API_KEY: 'ant-secret-key' };
 const goodClaude = async () => ({ text: 'Offer https://example.com/a.', urls: new Set(['https://example.com/a']), searches: 1, costUsd: 0.02, stop: 'end_turn' });
 const hotel = (id, amount, taxes) => ({ hotelId: id, roomTypes: [{ rates: [{ name: 'Room', retailRate: { total: [{ amount }] }, ...(taxes === undefined ? {} : { taxesAndFees: taxes }), cancellationPolicies: { refundableTag: 'RFN' } }] }] });
 
@@ -14,7 +14,9 @@ function fakeFetch({ fail = false, gap = '', noTax = false } = {}) {
     const body = init?.body ? JSON.parse(init.body) : {};
     calls.push({ url: String(url), body });
     const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
-    if (fail) return reply({ error: 'Invalid key: ign-secret-key prod-secret-key ama-secret-key' }, 401);
+    if (fail) return reply({ error: 'Invalid key: ign-secret-key prod-secret-key ama-secret-key par-secret-key' }, 401);
+    if (url.endsWith('/v1/hotels/search')) return reply({ results: [{ currency: 'USD', total_price: 900, amenities: ['Outdoor pool'], offers: [{ seller: 'Test Seller', currency: 'USD', total_price: 850 }] }] });
+    if (url.endsWith('/v1/flights/search')) return reply({ results: [{}, { price: 390 }] }); // the first has no known fare
     if (url.includes('api.amadeus.com')) {
       if (gap && new URL(url).searchParams.get('origins').startsWith(gap)) return reply({ results: [], errors: { DL: '120 - none' } });
       return reply({ results: [{ merchant: 'DL', deep_link: 'https://x', fare: { currency: 'USD', itinerary_price: { total_fare: 410.5 } } }] });
@@ -36,12 +38,28 @@ test('healthy providers give a GO within the promised number of calls', async ()
   assert.match(r.text, /\*\*GO/);
   assert.equal(find(r, 'ignav').status, 'pass');
   assert.equal(find(r, 'hotels').status, 'pass');
-  assert.ok(r.usage.ignav <= 12 && r.usage.amadeus <= 5 && r.usage.nuitee <= 2, JSON.stringify(r.usage));
+  assert.ok(r.usage.ignav <= 12 && r.usage.amadeus <= 5 && r.usage.nuitee <= 2 && r.usage.parallel <= 6, JSON.stringify(r.usage));
 });
 test('the check works without the optional Amadeus key', async () => {
   const r = await go({}, { ...KEYS, AMADEUS_API_KEY: '' });
   assert.equal(find(r, 'amadeus').status, 'skipped');
   assert.match(r.text, /\*\*GO/);
+});
+test('Parallel is optional, and on its own can never give a GO', async () => {
+  const without = await go({}, { ...KEYS, PARALLEL_API_KEY: '' });
+  assert.equal(find(without, 'parallel-stays').status, 'skipped');
+  assert.match(without.text, /\*\*GO/);
+  const only = await go({}, { PARALLEL_API_KEY: KEYS.PARALLEL_API_KEY });
+  assert.equal(find(only, 'parallel-stays').status, 'warn');
+  assert.match(only.text, /NOT YET/);
+});
+test('Parallel totals: cheapest seller wins, other currencies and missing prices are ignored', () => {
+  const [a, b] = sellerStays([
+    { currency: 'USD', total_price: 900, offers: [{ seller: 'A', currency: 'USD', total_price: 850 }, { seller: 'B', currency: 'EUR', total_price: 10 }] },
+    { currency: 'USD', amenities: ['Pool table'] }]);
+  assert.equal(a.total, 850);
+  assert.equal(b.total, null);
+  assert.equal(b.pool, false);
 });
 test('missing keys are skipped, never replaced by pretend data', async () => {
   const r = await go({}, {});

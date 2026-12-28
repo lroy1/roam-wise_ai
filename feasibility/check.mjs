@@ -2,13 +2,13 @@
 // data for the real trips? Books nothing.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { TRIPS, VILLA_TYPES, result, lowest, priceBasis, stays, checkLinks, searchUrls, redact, report, verdict } from './lib.mjs';
+import { TRIPS, VILLA_TYPES, result, lowest, priceBasis, stays, sellerStays, checkLinks, searchUrls, redact, report, verdict } from './lib.mjs';
 
 const usd = (n) => `$${Math.round(n)}`;
 
 export async function run({ env, fetch = globalThis.fetch, askClaude = askClaudeLive, log = console.log }) {
-  const usage = { nuitee: 0, amadeus: 0, ignav: 0, claudeUsd: 0 };
-  const secrets = [env.NUITEE_API_KEY, env.AMADEUS_API_KEY, env.IGNAV_API_KEY, env.ANTHROPIC_API_KEY];
+  const usage = { parallel: 0, nuitee: 0, amadeus: 0, ignav: 0, claudeUsd: 0 };
+  const secrets = [env.NUITEE_API_KEY, env.AMADEUS_API_KEY, env.IGNAV_API_KEY, env.PARALLEL_API_KEY, env.ANTHROPIC_API_KEY];
   const results = [];
   const { nyc, spain, discover } = TRIPS;
 
@@ -133,6 +133,40 @@ export async function run({ env, fetch = globalThis.fetch, askClaude = askClaude
     return { status: !found.length ? 'fail' : 'warn', facts };
   });
 
+  // ---------- Parallel (optional second opinion, never needed for a GO) ----------
+  async function parallel(path, body) {
+    usage.parallel += 1;
+    return (await post(`https://api.parallel.ai/v1/${path}/search`, { 'x-api-key': env.PARALLEL_API_KEY }, { currency: 'USD', ...body })).results ?? [];
+  }
+
+  await check('parallel-stays', 'Parallel (optional): hotels and rentals across several sellers', 'PARALLEL_API_KEY', async () => {
+    const search = async (location, type, checkin, checkout, adults, extra = {}) => sellerStays(await parallel('hotels', {
+      location, property_types: [type], check_in_date: checkin, check_out_date: checkout, adults, rooms: 1, ...extra, advanced_settings: { max_results: 40 } }));
+    const hotels = await search({ country_code: 'US', near: 'Manhattan, New York' }, 'hotel', nyc.out, nyc.back, nyc.adults, { hotel_classes: [4, 5] });
+    const villas = await search({ country_code: 'ES', near: 'Mallorca' }, 'vacation_rental', spain.villaIn, spain.back, spain.adults);
+    const line = (label, list) => {
+      const priced = list.filter((h) => h.total);
+      const sellers = [...new Set(list.flatMap((h) => h.sellers))].sort();
+      return `${label}: ${list.length} found, ${priced.length} with a total${priced.length ? `, lowest ${usd(lowest(priced.map((h) => h.total)))} for the stay` : ''}. Sellers: ${sellers.join(', ') || 'not stated'}`;
+    };
+    const facts = [line('Manhattan, 4 stars or more', hotels), line('Mallorca rentals for three', villas),
+      `${villas.filter((v) => v.pool).length} Mallorca rentals list a pool. Private pool and three separate beds are not confirmed`,
+      'Totals may or may not include taxes and fees, so check each at the seller'];
+    // Never a pass: the response does not say whether tax is included.
+    return { status: [...hotels, ...villas].some((h) => h.total) ? 'warn' : 'fail', facts };
+  });
+
+  await check('parallel-flights', 'Parallel (optional): the New York flights again', 'PARALLEL_API_KEY', async () => {
+    const facts = []; let covered = 0;
+    for (const o of nyc.from) {
+      const found = await parallel('flights', { origin: o, destination: 'NYC', departure_date: nyc.out, return_date: nyc.back, adults: nyc.adults });
+      const low = lowest(found.map((f) => f.price).filter((p) => p > 0));
+      if (low) covered += 1;
+      facts.push(low ? `${o}: ${found.length} options, lowest ${usd(low)}${best[o] ? `; Ignav lowest ${usd(best[o])}` : ''}` : `${o}: no priced option`);
+    }
+    return { status: covered === nyc.from.length ? 'pass' : covered ? 'warn' : 'fail', facts };
+  });
+
   // ---------- Web research ----------
   await check('web', 'Claude web research with real links', 'ANTHROPIC_API_KEY', async () => {
     const a = await askClaude(env);
@@ -181,6 +215,7 @@ const PLAN = `This check will make, at most:
   12 Ignav requests (of 1,000 free, once per account)
   5 Amadeus Travel Builder searches (free beta, optional)
   2 Nuitee searches (free)
+  6 Parallel searches (optional, about $0.03, normally covered by its monthly credit)
   1 Claude question with up to 4 web searches per turn (expect well under $0.50)
 Checks whose key is missing from .env are skipped. Nothing is booked.`;
 

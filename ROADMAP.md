@@ -25,7 +25,7 @@ Each milestone ends with something you can use, and does not start until the one
 | Risk | Early sign | Response |
 |---|---|---|
 | Ignav, a small vendor, fails or its source is a problem | Check failures; no answer about its source | Amadeus for Delta and United; request Nuitee Flights; say plainly what is missing |
-| Too few Mallorca villas | Milestone 0 | Web research for agencies, and you paste quotes in |
+| Too few Mallorca villas | Milestone 0 | Parallel if its test looks good; web research for agencies, and you paste quotes in |
 | Displayed price differs at checkout | Spot checks under 18 of 20 | Re-price finalists; widen the label to "recently observed" |
 | Appleton and Green Bay poorly covered | Milestone 0 | Search them separately, already built into the check |
 | Scope: 15 pages, 8 roles, one builder | A milestone drags | Cut pages, never the evidence rules |

@@ -39,6 +39,18 @@ export function stays(json) {
   });
 }
 
+/**
+ * Reads a Parallel hotel response. Its docs say total_price "can include" taxes and fees,
+ * so a total from here is never called all-in.
+ */
+export function sellerStays(results) {
+  return results.map((h) => {
+    const offers = h.offers ?? [];
+    const totals = [h, ...offers].filter((o) => (o.currency ?? h.currency) === 'USD' && o.total_price > 0).map((o) => o.total_price);
+    return { total: lowest(totals), sellers: offers.map((o) => o.seller).filter(Boolean), pool: (h.amenities ?? []).some((a) => /\bpool\b(?! table)/i.test(a)) };
+  });
+}
+
 /** Every link in the answer must be one the search really returned. */
 export function checkLinks(text, searchedUrls) {
   const norm = (u) => u.replace(/[).,;\]>*"'`]+$/, '').replace(/\/$/, '');
@@ -78,6 +90,6 @@ export function report(results, usage, when) {
     `# Feasibility results, ${when}`, '',
     v.go ? '**GO: flights, hotels and web research all returned usable live data.**' : `**NOT YET: still missing ${v.missing.join(', ')}.**`, '',
     ...results.flatMap((r) => [`## ${icon[r.status]}: ${r.title}`, ...r.facts.map((f) => `- ${f}`), '']),
-    `Used: ${usage.ignav} Ignav requests, ${usage.amadeus} Amadeus, ${usage.nuitee} Nuitee, about $${usage.claudeUsd.toFixed(3)} of Claude.`, '',
+    `Used: ${usage.ignav} Ignav requests, ${usage.amadeus} Amadeus, ${usage.nuitee} Nuitee, ${usage.parallel} Parallel, about $${usage.claudeUsd.toFixed(3)} of Claude.`, '',
   ].join('\n');
 }
