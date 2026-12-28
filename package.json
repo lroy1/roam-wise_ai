@@ -1,0 +1,14 @@
+{
+  "name": "roamwise-ai",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "feasibility": "node --env-file-if-exists=.env feasibility/check.mjs",
+    "feasibility:plan": "node feasibility/check.mjs --plan",
+    "test": "node --test feasibility/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
