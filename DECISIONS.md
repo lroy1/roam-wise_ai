@@ -1,0 +1,31 @@
+# Decisions
+
+Newest questions at the bottom. "Lavanya" means she decided; "Default" means a practical choice that is easy to change.
+
+| # | Decision | Why | By | Revisit when |
+|---|---|---|---|---|
+| D1 | Prove the data first. A Milestone 0 gate sits before any app code | A travel app without prices is a demo | Lavanya | Gate passes |
+| D2 | Providers sit behind adapters; none is required | The best free flight API closed in July 2026 | Default | |
+| D3 | SerpApi is allowed **for personal use only**, behind a switch | Only accessible source found for multi-city flights, villas and open-destination search. It scrapes Google, so it must be replaced or reviewed before anything is sold | Lavanya, 2026-12-28 | Before any other user or any revenue |
+| D4 | Nuitee is a hotel benchmark and availability check, not the price you are told to book | Its rates can only be bought through Nuitee | Default | If we add booking |
+| D5 | Our code controls the workflow; Claude does four judgement tasks. Not Anthropic's hosted agents | Fixed steps, a hard cost ceiling, per-step retry, and no invented prices. Hosted agents suit open-ended work and add session charges | Default | If research needs open-ended exploration |
+| D6 | Opus 5.6 reasons, Haiku 5.5 reads pages. Both set by environment variable | About $0.50 a run by list price | Default | When a test set exists |
+| D7 | One codebase and image: API plus worker on Azure Container Apps; jobs queued in Postgres | Free grant, familiar to Lavanya, outlasts Supabase's 150 second function limit | Default | |
+| D8 | The worker's hourly schedule replaces Supabase Cron | One schedule covers both monitoring and crash recovery | Default, differs from the brief | |
+| D9 | A basic price watch moves from Milestone 5 to Milestone 3 | History starts only when recording starts, and June is close | Default, differs from the brief | |
+| D10 | Claude refers to offers by ID and never writes prices | Makes invented prices structurally hard | Default | Never |
+| D11 | "Validated" deals need a real checkout or provider quote | Codes cannot honestly be tested automatically | Default | Never |
+
+## Assumptions to correct if wrong
+
+- The New York hotel target of $250 to $300 a night is all-in, taxes and fees included.
+- You drive to the airport and park. Cost per mile and value of an hour are editable preferences, blank until you set them.
+- Spain budget is per person and includes flights, stays, spa and boat.
+
+## Open
+
+| Question | Settled by |
+|---|---|
+| Is flight and hotel data good enough? | Milestone 0 |
+| Google Maps terms on using Places data as model input | Re-reading terms before Milestone 4 |
+| Licensed flight source for a commercial version | Conversations with Duffel and Nuitee, after personal use proves the idea |
