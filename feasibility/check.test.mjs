@@ -4,18 +4,23 @@ import assert from 'node:assert/strict';
 import { run } from './check.mjs';
 import { priceBasis, checkLinks, searchUrls, byOrigin, stayTotal } from './lib.mjs';
 
-const KEYS = { SERPAPI_API_KEY: 'serp-secret-key', NUITEE_API_KEY: 'prod-secret-key', PARALLEL_API_KEY: 'par-secret-key', ANTHROPIC_API_KEY: 'ant-secret-key' };
+const KEYS = { SERPAPI_API_KEY: 'serp-secret-key', NUITEE_API_KEY: 'prod-secret-key', AMADEUS_API_KEY: 'ama-secret-key', IGNAV_API_KEY: 'ign-secret-key', ANTHROPIC_API_KEY: 'ant-secret-key' };
 const flight = (id, price, extra = {}) => ({ price, flights: [{ flight_number: `XX ${id}`, departure_airport: { id, time: 't' } }], ...extra });
 const property = { total_rate: { extracted_lowest: 840, extracted_after_taxes_fees: 840 }, property_token: 'p', amenities: ['Pool'] };
 const goodClaude = async () => ({ text: 'Offer https://example.com/a.', urls: new Set(['https://example.com/a']), searches: 1, costUsd: 0.02, stop: 'end_turn' });
 
-function fakeFetch({ onlyChicago = false, fail = false } = {}) {
+function fakeFetch({ onlyChicago = false, fail = false, noAppleton = false } = {}) {
   const calls = [];
   const fn = async (url, init) => {
     calls.push({ url: String(url), init });
     const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });
     if (fail) return reply({ error: 'Invalid API key: serp-secret-key' }, 401);
-    if (url.includes('parallel.ai')) return reply({ results: [{ url: 'u', price: 410 }] });
+    if (url.includes('api.amadeus.com')) {
+      const origin = new URL(url).searchParams.get('origins');
+      if (noAppleton && origin.startsWith('ATW')) return reply({ results: [], errors: { DL: '120 - none' } });
+      return reply({ results: [{ merchant: 'DL', deep_link: 'https://x', fare: { currency: 'USD', itinerary_price: { total_fare: 410.5 } } }] });
+    }
+    if (url.includes('ignav.com')) return reply({ itineraries: [{ price: { amount: 400, currency: 'USD', status: 'verified' }, outbound: { carrier: 'Test Air' } }] });
     if (url.includes('liteapi')) return reply({ data: [{ roomTypes: [{ rates: [{ retailRate: { total: [{ amount: 900 }] }, taxesAndFees: null, cancellationPolicies: { refundableTag: 'RFN' } }] }] }] });
     const q = new URL(url).searchParams;
     if (q.get('engine') === 'google_travel_explore') return reply({ destinations: [{ flight_price: 100, hotel_price: 90 }] });
@@ -65,6 +70,19 @@ test('a link Claude did not find is flagged', async () => {
 test('a hotel total without tax information is not called all-in', () => {
   assert.equal(stayTotal({ total_rate: { extracted_lowest: 700 } }).allIn, false);
   assert.equal(stayTotal({}), null);
+});
+test('flights can pass without SerpApi, but hotels still need it', async () => {
+  const r = await go({}, { ...KEYS, SERPAPI_API_KEY: '' });
+  assert.equal(status(r, 'amadeus'), 'pass');
+  assert.match(r.text, /still missing hotels\./);
+});
+test('an airport a flight source does not cover is reported, not hidden', async () => {
+  const r = await go({ noAppleton: true });
+  const a = r.results.find((x) => x.id === 'amadeus');
+  assert.equal(a.status, 'warn');
+  assert.ok(a.facts.includes('ATW: nothing found'));
+  const sent = r.calls.find((c) => c.url.includes('amadeus')).url;
+  assert.ok(sent.includes('ATW%2B'), 'the airport-only marker must be encoded');
 });
 test('helpers', () => {
   const i = (key, price) => ({ key, price, origin: 'ORD' });

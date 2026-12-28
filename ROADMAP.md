@@ -24,7 +24,7 @@ Each milestone ends with something you can use, and does not start until the one
 
 | Risk | Early sign | Response |
 |---|---|---|
-| SerpApi blocked, sued again or changes terms | Check failures, news | Parallel for simple trips; Nuitee Flights production request; say plainly what is missing |
+| SerpApi blocked, sued again or changes terms | Check failures, news | Flights continue on Amadeus and Ignav. Villas and open-destination search have no replacement yet; say so in the app |
 | Displayed price differs at checkout | Spot checks under 18 of 20 | Re-price finalists; widen the label to "recently observed" |
 | Appleton and Green Bay poorly covered | Milestone 0 | Search them separately, already built into the check |
 | Scope: 15 pages, 8 roles, one builder | A milestone drags | Cut pages, never the evidence rules |

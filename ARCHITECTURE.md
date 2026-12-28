@@ -16,7 +16,7 @@ flowchart LR
   W -->|"claim tasks, save offers"| S
   W --> P["Provider adapters"]
   W --> L["Claude API"]
-  P --> X["SerpApi, Nuitee, Parallel, Google, Frankfurter"]
+  P --> X["Amadeus, Ignav, SerpApi, Nuitee, Google, Frankfurter"]
   W -->|"alerts"| R["Resend"]
 ```
 
@@ -173,7 +173,7 @@ Rules the database itself enforces: money is whole cents; an offer needs a sourc
 | Azure, Resend, Nuitee, Google, Frankfurter | $0 expected | $0 expected |
 | **Total** | **about $5** | **about $38** |
 
-Supabase Pro ($25) *and* SerpApi Starter ($25) together with Claude pass $50, so take one at a time. Supabase Free [pauses after a week without enough activity](https://supabase.com/docs/guides/platform/free-project-pausing) and has no automatic backups. The worker's daily queries should keep it awake, but Supabase does not promise that. A weekly database export covers the backup gap.
+SerpApi's paid plan becomes less likely with flights on Amadeus or Ignav. Supabase Pro ($25) *and* SerpApi Starter ($25) together with Claude pass $50, so take one at a time. Supabase Free [pauses after a week without enough activity](https://supabase.com/docs/guides/platform/free-project-pausing) and has no automatic backups. The worker's daily queries should keep it awake, but Supabase does not promise that. A weekly database export covers the backup gap.
 
 ## Path to a commercial product
 

@@ -90,8 +90,9 @@ export function redact(text, secrets) {
 export function verdict(results) {
   const state = (id) => results.find((r) => r.id === id)?.status ?? 'skipped';
   const usable = (id) => ['pass', 'warn'].includes(state(id));
-  const need = { flights: 'nyc-flights', hotels: 'nyc-hotels', web: 'web' };
-  const missing = Object.entries(need).filter(([, id]) => !usable(id)).map(([name]) => name);
+  // Any one flight source is enough; hotels and web research have one each.
+  const need = { flights: ['nyc-flights', 'amadeus', 'ignav'], hotels: ['nyc-hotels'], web: ['web'] };
+  const missing = Object.entries(need).filter(([, ids]) => !ids.some(usable)).map(([name]) => name);
   return missing.length ? { go: false, missing } : { go: true, missing: [] };
 }
 
@@ -103,6 +104,6 @@ export function report(results, usage, when) {
     v.go ? '**GO: flights, hotels and web research all returned usable live data.**'
       : `**NOT YET: still missing ${v.missing.join(', ')}.**`, '',
     ...results.flatMap((r) => [`## ${icon[r.status]}: ${r.title}`, ...r.facts.map((f) => `- ${f}`), '']),
-    `Used: ${usage.serpapi} SerpApi searches, ${usage.nuitee} Nuitee, ${usage.parallel} Parallel, about $${usage.claudeUsd.toFixed(3)} of Claude.`, '',
+    `Used: ${usage.serpapi} SerpApi searches, ${usage.nuitee} Nuitee, ${usage.amadeus} Amadeus, ${usage.ignav} Ignav, about $${usage.claudeUsd.toFixed(3)} of Claude.`, '',
   ].join('\n');
 }

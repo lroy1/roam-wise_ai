@@ -10,8 +10,8 @@ const MAX_SERPAPI = 12;
 const usd = (n) => `$${Math.round(n)}`;
 
 export async function run({ env, fetch = globalThis.fetch, askClaude = askClaudeLive, log = console.log }) {
-  const usage = { serpapi: 0, nuitee: 0, parallel: 0, claudeUsd: 0 };
-  const secrets = [env.SERPAPI_API_KEY, env.NUITEE_API_KEY, env.PARALLEL_API_KEY, env.ANTHROPIC_API_KEY];
+  const usage = { serpapi: 0, nuitee: 0, amadeus: 0, ignav: 0, claudeUsd: 0 };
+  const secrets = [env.SERPAPI_API_KEY, env.NUITEE_API_KEY, env.AMADEUS_API_KEY, env.IGNAV_API_KEY, env.ANTHROPIC_API_KEY];
   const results = [];
 
   async function http(url, init = {}) {
@@ -140,18 +140,50 @@ export async function run({ env, fetch = globalThis.fetch, askClaude = askClaude
     return result('nuitee', title, !f.priced ? 'fail' : sandbox ? 'warn' : 'pass', facts);
   });
 
-  await check('parallel', 'Parallel Flights as a second opinion', 'PARALLEL_API_KEY', async () => {
-    const title = 'Parallel Flights as a second opinion';
-    usage.parallel += 1;
-    const r = await http('https://api.parallel.ai/v1/flights/search', {
-      method: 'POST', headers: { 'x-api-key': env.PARALLEL_API_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ origin: 'ORD', destination: 'NYC', departure_date: nyc.out, return_date: nyc.back, adults: nyc.adults, sort: 'price' }),
-    });
-    const prices = (r.results ?? []).map((x) => Number(x.price)).filter((n) => n > 0);
-    const ord = byOrigin(two, ['ORD']).ORD;
-    const facts = [`${r.results?.length ?? 0} options, ${prices.length} priced${prices.length ? `, lowest ${usd(Math.min(...prices))}` : ''}`];
-    if (ord && prices.length) facts.push(`Google Flights lowest from Chicago was ${usd(ord.lowest)}`);
-    return result('parallel', title, prices.length ? 'pass' : 'fail', facts);
+  // Two flight sources that do not use SerpApi. Each: four home airports, then Chicago to Barcelona and home from Mallorca.
+  async function flightSource(id, title, nycSearch, spainSearch) {
+    const facts = []; let airports = 0; let unlinked = 0;
+    for (const o of nyc.from) {
+      const { prices, carriers, missingLinks = 0 } = await nycSearch(o);
+      unlinked += missingLinks;
+      if (prices.length) airports += 1;
+      const google = byOrigin(two, [o])[o];
+      facts.push(prices.length
+        ? `${o}: ${prices.length} options, lowest ${usd(Math.min(...prices))} (${[...carriers].sort().join(', ')})${google ? `; Google Flights lowest ${usd(google.lowest)}` : ''}`
+        : `${o}: nothing found`);
+    }
+    if (unlinked) facts.push(`${unlinked} options had no booking link`);
+    const spainPrices = await spainSearch();
+    facts.push(spainPrices.length ? `Spain, in to Barcelona and out of Mallorca: ${spainPrices.length} options, lowest ${usd(Math.min(...spainPrices))}` : 'Spain, in to Barcelona and out of Mallorca: nothing found');
+    return result(id, title, airports === 4 && spainPrices.length ? 'pass' : airports ? 'warn' : 'fail', facts);
+  }
+
+  await check('amadeus', 'Amadeus Travel Builder flights', 'AMADEUS_API_KEY', async () => {
+    const search = async (origins, destinations, dates, adults) => {
+      usage.amadeus += 1;
+      const qs = new URLSearchParams({ origins, destinations, dates, locale: 'en-US', flow: 'NETWORK', adults: String(adults), currency: 'USD' });
+      const r = await http(`https://api.amadeus.com/api/v3/search/?${qs}`, { headers: { 'X-API-Key': env.AMADEUS_API_KEY } });
+      return (r.results ?? []).filter((x) => x.fare?.currency === 'USD' && x.fare.itinerary_price?.total_fare > 0);
+    };
+    return flightSource('amadeus', 'Amadeus Travel Builder flights', async (o) => {
+      const offers = await search(`${o}+,NYC`, `NYC,${o}+`, `${nyc.out},${nyc.back}`, nyc.adults);
+      return { prices: offers.map((x) => x.fare.itinerary_price.total_fare), carriers: new Set(offers.map((x) => x.merchant)), missingLinks: offers.filter((x) => !x.deep_link).length };
+    }, async () => (await search('ORD+,PMI', 'BCN,ORD+', `${spain.out},${spain.back}`, spain.adults)).map((x) => x.fare.itinerary_price.total_fare));
+  });
+
+  await check('ignav', 'Ignav flights', 'IGNAV_API_KEY', async () => {
+    const search = async (path, body) => {
+      usage.ignav += 1;
+      const r = await http(`https://ignav.com/api/fares/${path}`, {
+        method: 'POST', headers: { 'X-Api-Key': env.IGNAV_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return (r.itineraries ?? []).filter((x) => x.price?.currency === 'USD' && x.price.amount > 0);
+    };
+    return flightSource('ignav', 'Ignav flights', async (o) => {
+      const offers = await search('round-trip', { origin: o, destination: 'NYC', departure_date: nyc.out, return_date: nyc.back, adults: nyc.adults });
+      return { prices: offers.map((x) => x.price.amount), carriers: new Set(offers.map((x) => x.outbound?.carrier).filter(Boolean)) };
+    }, async () => (await search('search', { adults: spain.adults, legs: [
+      { origin: 'ORD', destination: 'BCN', departure_date: spain.out }, { origin: 'PMI', destination: 'ORD', departure_date: spain.back }] })).map((x) => x.price.amount));
   });
 
   await check('web', 'Claude web research with real links', 'ANTHROPIC_API_KEY', async () => {
@@ -201,7 +233,8 @@ async function askClaudeLive(env) {
 const PLAN = `This check will make, at most:
   ${MAX_SERPAPI} SerpApi searches (of 250 free a month)
   1 Nuitee hotel search (free)
-  1 Parallel flight search (about half a cent)
+  5 Amadeus Travel Builder searches (free beta)
+  5 Ignav searches (of 1,000 free, once per account)
   1 Claude question with up to 4 web searches per turn (expect well under $0.50)
 Checks whose key is missing from .env are skipped. Nothing is booked.`;
 
