@@ -166,7 +166,7 @@ create table provider_configs (             -- metadata only. API keys live in e
   provider        text primary key,
   capability      text not null,
   enabled         boolean not null default false,
-  licence_class   text not null check (licence_class in ('contracted','official_api','scraped_index','public_web','open_data')),
+  licence_class   text not null check (licence_class in ('contracted','official_api','undisclosed','public_web','open_data')),
   allowed_modes   text[] not null default '{personal}', -- personal, commercial
   monthly_quota   integer,
   rate_per_minute integer,
@@ -250,7 +250,7 @@ create table accommodation_offers (
   accommodation_id uuid not null,
   source_id        uuid not null,
   seller           text not null,           -- who would take the booking
-  bookable_by_user boolean not null,        -- false for wholesale benchmark rates
+  bookable_by_user boolean not null,        -- false when we have no page to send the user to
   room_name        text,
   room_class       text,                    -- normalised, used for equivalence
   beds             jsonb,

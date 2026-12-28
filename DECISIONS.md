@@ -6,8 +6,8 @@ Newest questions at the bottom. "Lavanya" means she decided; "Default" means a p
 |---|---|---|---|---|
 | D1 | Prove the data first. A Milestone 0 gate sits before any app code | A travel app without prices is a demo | Lavanya | Gate passes |
 | D2 | Providers sit behind adapters; none is required | The best free flight API closed in July 2026 | Default | |
-| D3 | SerpApi is allowed **for personal use only**, behind a switch | Only accessible source found for villas and open-destination search, and for hotel prices with booking links. (Multi-city flights now have alternatives, see D12.) It scrapes Google, so it must be replaced or reviewed before anything is sold | Lavanya, 2026-12-28 | Before any other user or any revenue |
-| D4 | Nuitee is a hotel benchmark and availability check, not the price you are told to book | Its rates can only be bought through Nuitee | Default | If we add booking |
+| D3 | ~~SerpApi allowed for personal use only~~ | Replaced by D14 | Lavanya, 2026-12-28 | |
+| D4 | Nuitee is the main hotel and villa source, always labelled as one seller and shown beside the hotel's own site | Self-serve, free to search, and has a booking page we can link to. Was a benchmark only while SerpApi was in the plan | Default, revised 2026-12-28 | If its prices often lose to direct booking |
 | D5 | Our code controls the workflow; Claude does four judgement tasks. Not Anthropic's hosted agents | Fixed steps, a hard cost ceiling, per-step retry, and no invented prices. Hosted agents suit open-ended work and add session charges | Default | If research needs open-ended exploration |
 | D6 | Opus 5.6 reasons, Haiku 5.5 reads pages. Both set by environment variable | About $0.50 a run by list price | Default | When a test set exists |
 | D7 | One codebase and image: API plus worker on Azure Container Apps; jobs queued in Postgres | Free grant, familiar to Lavanya, outlasts Supabase's 150 second function limit | Default | |
@@ -15,8 +15,10 @@ Newest questions at the bottom. "Lavanya" means she decided; "Default" means a p
 | D9 | A basic price watch moves from Milestone 5 to Milestone 3 | History starts only when recording starts, and June is close | Default, differs from the brief | |
 | D10 | Claude refers to offers by ID and never writes prices | Makes invented prices structurally hard | Default | Never |
 | D11 | "Validated" deals need a real checkout or provider quote | Codes cannot honestly be tested automatically | Default | Never |
-| D12 | Flights: Amadeus Travel Builder first, Ignav for gaps, SerpApi as cross-check. Parallel dropped | Official free source where it covers the route; no single source covers every airline. Ignav is held to personal use until it names its source | Default, 2026-12-28 | After the data check, or if the Amadeus seat is refused |
+| D12 | Flights: Amadeus Travel Builder first when available, Ignav for everything else. Parallel dropped | No single source covers every airline. Ignav is held to personal use until it names its source | Default, 2026-12-28 | After the data check, or if the Amadeus seat is refused |
 | D13 | No AI agent browsing Google or airline sites for prices | Terms, bot checks, cost, and misread prices | Default, 2026-12-28 | |
+| D14 | SerpApi dropped, and no other scraping reseller takes its place | Sign-up failed and Lavanya did not trust it. The rest of the plan covers most of its jobs | Lavanya (dropping it); Default (no substitute), 2026-12-28 | If villas prove too thin |
+| D15 | Open-destination search prices our own list of places | Needs no extra provider, and every price is live | Default, 2026-12-28 | |
 
 ## Assumptions to correct if wrong
 

@@ -4,7 +4,7 @@ Each milestone ends with something you can use, and does not start until the one
 
 | Milestone | You can... | Done when |
 |---|---|---|
-| **0. Data gate** (now) | See whether real data covers your trips | `npm run feasibility` says GO, and you have compared 5 flight and 5 hotel prices with the seller's own page |
+| **0. Data gate** (now) | See whether real data covers your trips | `npm run feasibility` says GO, and you have compared 5 flight prices with the airline's page and 5 hotel prices with the hotel's own site |
 | **1. Foundation** | Sign in, create, edit and archive trips | Schema live on Supabase; a second test user cannot see your trips; tests, lint and types pass; hosted at a private address |
 | **2. Research engine** | Type a trip and watch research happen, with sources | Scenario A text is understood correctly; a killed worker recovers; the spending cap stops a run; a web page carrying hostile instructions changes nothing |
 | **3. Live flights and hotels, first watch** | Compare real options and get your first price email | Scenario A returns flights from every airport that has them and all-in hotels; Scenario D passes, including one alert from a forced double run |
@@ -24,7 +24,8 @@ Each milestone ends with something you can use, and does not start until the one
 
 | Risk | Early sign | Response |
 |---|---|---|
-| SerpApi blocked, sued again or changes terms | Check failures, news | Flights continue on Amadeus and Ignav. Villas and open-destination search have no replacement yet; say so in the app |
+| Ignav, a small vendor, fails or its source is a problem | Check failures; no answer about its source | Amadeus for Delta and United; request Nuitee Flights; say plainly what is missing |
+| Too few Mallorca villas | Milestone 0 | Web research for agencies, and you paste quotes in |
 | Displayed price differs at checkout | Spot checks under 18 of 20 | Re-price finalists; widen the label to "recently observed" |
 | Appleton and Green Bay poorly covered | Milestone 0 | Search them separately, already built into the check |
 | Scope: 15 pages, 8 roles, one builder | A milestone drags | Cut pages, never the evidence rules |

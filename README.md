@@ -19,11 +19,10 @@ A personal, independent travel advisor: finds the best whole trip for the money,
 
 | Account | Get | Cost | Notes |
 |---|---|---|---|
-| [SerpApi](https://serpapi.com/pricing) | API key | Free, 250 searches a month | Hotels, villas, open-destination search, flight cross-check |
 | [Claude Console](https://platform.claude.com) | API key | Pay as you go | **Your Claude Pro plan does [not include this](https://support.claude.com/en/articles/9876003).** Add a small balance, turn off auto-reload and set a monthly limit |
-| [Nuitee Connect](https://connect.nuitee.com) | **Production** API key | Free for hotel searches | Needs a card on file for a production key. The sandbox key works but returns test rates |
-| [Amadeus Travel Builder](https://eu1.ironcladapp.com/public-launch/6aaa463f6f95614fe0f6db9d) | API key by email | Free beta | Limited seats, so apply first. Read the terms on the form for rules on storing prices and scheduled checks |
-| [Ignav](https://ignav.com/signup) | API key | 1,000 free requests, no card | Flights, including airlines Amadeus lacks |
+| [Nuitee Connect](https://connect.nuitee.com) | **Production** API key | Free for hotel searches | Hotels and villas. Needs a card on file for a production key. The sandbox key works but returns test rates |
+| [Amadeus Travel Builder](https://eu1.ironcladapp.com/public-launch/6aaa463f6f95614fe0f6db9d) | API key by email | Free beta | **Optional.** Limited seats, so apply early. Read the terms on the form for rules on storing prices and scheduled checks |
+| [Ignav](https://ignav.com/signup) | API key | 1,000 free requests, no card | Flights and open-destination search |
 
 ### Later
 
@@ -33,7 +32,7 @@ A personal, independent travel advisor: finds the best whole trip for the money,
 | Milestone 3 | Resend, plus a domain you own for sending email | Free, plus the domain |
 | Milestone 4 | Google Cloud project with Places and Routes enabled | Free allowance; needs billing on. Set daily quotas |
 
-Do not wait for Amadeus: run the check without it and add the key when it arrives. You do not need Skyscanner, Booking.com, Expedia or Duffel.
+Do not wait for Amadeus: run the check without it and add the key when it arrives. You do not need SerpApi, Skyscanner, Booking.com, Expedia or Duffel.
 
 ## Run the data check on your Mac
 
@@ -49,7 +48,7 @@ open -e .env   # paste your keys after the = signs, save, close
 npm run feasibility
 ```
 
-It uses at most 12 SerpApi searches, 5 Ignav, 5 Amadeus and well under $0.50 of Claude, and books nothing. Checks without a key are skipped. To see what it will do first: `npm run feasibility:plan`.
+It uses at most 12 of your free Ignav requests, 5 Amadeus searches, 2 Nuitee searches and well under $0.50 of Claude, and books nothing. Checks without a key are skipped. To see what it will do first: `npm run feasibility:plan`.
 
 It ends with **GO** or **NOT YET** and saves `feasibility/results/latest.md`. Your keys are never written there, so it is safe to paste back to Claude. Git ignores both that folder and `.env`.
 

@@ -1,18 +1,16 @@
 // Answers one question before we build the app: do these providers return usable
-// data for the real trips? Uses at most 12 SerpApi searches. Books nothing.
+// data for the real trips? Books nothing.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import {
-  TRIPS, result, itineraries, byOrigin, priceBasis, hotelFacts, stayTotal, nuiteeFacts, checkLinks, searchUrls, redact, report, verdict,
-} from './lib.mjs';
+import { TRIPS, VILLA_TYPES, result, lowest, priceBasis, stays, checkLinks, searchUrls, redact, report, verdict } from './lib.mjs';
 
-const MAX_SERPAPI = 12;
 const usd = (n) => `$${Math.round(n)}`;
 
 export async function run({ env, fetch = globalThis.fetch, askClaude = askClaudeLive, log = console.log }) {
-  const usage = { serpapi: 0, nuitee: 0, amadeus: 0, ignav: 0, claudeUsd: 0 };
-  const secrets = [env.SERPAPI_API_KEY, env.NUITEE_API_KEY, env.AMADEUS_API_KEY, env.IGNAV_API_KEY, env.ANTHROPIC_API_KEY];
+  const usage = { nuitee: 0, amadeus: 0, ignav: 0, claudeUsd: 0 };
+  const secrets = [env.NUITEE_API_KEY, env.AMADEUS_API_KEY, env.IGNAV_API_KEY, env.ANTHROPIC_API_KEY];
   const results = [];
+  const { nyc, spain, discover } = TRIPS;
 
   async function http(url, init = {}) {
     const res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
@@ -23,178 +21,127 @@ export async function run({ env, fetch = globalThis.fetch, askClaude = askClaude
     }
     return body;
   }
-  async function serp(params) {
-    if (usage.serpapi >= MAX_SERPAPI) throw new Error('Stopped at the search limit for this check');
-    usage.serpapi += 1;
-    const qs = new URLSearchParams({ hl: 'en', gl: 'us', currency: 'USD', ...params, api_key: env.SERPAPI_API_KEY });
-    return http(`https://serpapi.com/search.json?${qs}`);
-  }
+  const post = (url, headers, body) => http(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', ...headers }, body: JSON.stringify(body) });
+
   async function check(id, title, keyName, fn) {
     let r;
     if (!env[keyName]) r = result(id, title, 'skipped', [`${keyName} is not set in .env`]);
     else {
-      try { r = await fn(); } catch (e) { r = result(id, title, 'fail', [redact(e.message, secrets)]); }
+      try { r = { ...result(id, title, 'fail'), ...(await fn()) }; } catch (e) { r = result(id, title, 'fail', [redact(e.message, secrets)]); }
     }
     results.push(r);
     log(`${r.status.toUpperCase().padEnd(8)} ${title}`);
     r.facts.forEach((f) => log(`         ${f}`));
   }
 
-  const { nyc, spain } = TRIPS;
-  const nycFlight = { engine: 'google_flights', type: '1', outbound_date: nyc.out, return_date: nyc.back, arrival_id: nyc.to.join(',') };
-  let two = [];
-
-  await check('nyc-flights', 'New York flights from four home airports', 'SERPAPI_API_KEY', async () => {
-    const title = 'New York flights from four home airports';
-    two = itineraries(await serp({ ...nycFlight, departure_id: nyc.from.join(','), adults: String(nyc.adults) }));
-    const facts = [`${two.length} priced options in one combined search`];
-    let origins = byOrigin(two, nyc.from);
-    for (const o of nyc.from.filter((x) => !origins[x])) {
-      const extra = itineraries(await serp({ ...nycFlight, departure_id: o, adults: String(nyc.adults) }));
-      two.push(...extra);
-      facts.push(`${o} was missing from the combined search; searched alone: ${extra.length} options`);
-    }
-    origins = byOrigin(two, nyc.from);
-    for (const [o, v] of Object.entries(origins)) facts.push(v ? `${o}: ${v.count} options, lowest ${usd(v.lowest)}` : `${o}: nothing found`);
-    const found = Object.values(origins).filter(Boolean).length;
-    return result('nyc-flights', title, found === 4 ? 'pass' : found ? 'warn' : 'fail', facts);
-  });
-
-  await check('price-basis', 'Does a flight price cover the whole party?', 'SERPAPI_API_KEY', async () => {
-    const title = 'Does a flight price cover the whole party?';
-    const one = itineraries(await serp({ ...nycFlight, departure_id: nyc.from.join(','), adults: '1' }));
-    const b = priceBasis(one, two);
-    return result('price-basis', title, b.basis === 'unknown' ? 'warn' : 'pass',
-      [`Answer: ${b.basis} (${b.matched} identical flights compared${b.median ? `, two adults cost ${b.median}x one` : ''})`]);
-  });
-
-  await check('nyc-booking', 'Return flight, booking link and bag costs', 'SERPAPI_API_KEY', async () => {
-    const title = 'Return flight, booking link and bag costs';
-    const pick = two.filter((i) => i.departureToken).sort((a, b) => a.price - b.price)[0];
-    if (!pick) return result('nyc-booking', title, 'fail', ['No option could be followed to its return flight']);
-    const base = { ...nycFlight, departure_id: pick.origin, adults: String(nyc.adults) };
-    const back = itineraries(await serp({ ...base, departure_token: pick.departureToken })).filter((i) => i.bookingToken);
-    if (!back.length) return result('nyc-booking', title, 'fail', ['No return flights came back']);
-    const book = await serp({ ...base, booking_token: back[0].bookingToken });
-    const options = (book.booking_options ?? []).map((o) => o.together ?? o.departing ?? o);
-    const linked = options.filter((o) => o.booking_request?.url).length;
-    const bags = Boolean(book.baggage_prices) || options.some((o) => o.baggage_prices?.length);
-    return result('nyc-booking', title, linked && bags ? 'pass' : options.length ? 'warn' : 'fail',
-      [`${back.length} return flights`, `${options.length} sellers, ${linked} with a booking link`, `Bag prices: ${bags ? 'yes' : 'not provided'}`]);
-  });
-
-  await check('spain-flights', 'Chicago to Barcelona, home from Mallorca', 'SERPAPI_API_KEY', async () => {
-    const legs = [{ departure_id: 'ORD', arrival_id: 'BCN', date: spain.out }, { departure_id: 'PMI', arrival_id: 'ORD', date: spain.back }];
-    const items = itineraries(await serp({ engine: 'google_flights', type: '3', adults: String(spain.adults), multi_city_json: JSON.stringify(legs) }));
-    return result('spain-flights', 'Chicago to Barcelona, home from Mallorca', items.length ? 'pass' : 'fail',
-      items.length ? [`${items.length} options, lowest ${usd(Math.min(...items.map((i) => i.price)))} (see price basis above)`] : ['No priced options']);
-  });
-
-  await check('nyc-hotels', 'Manhattan hotels with all-in totals', 'SERPAPI_API_KEY', async () => {
-    const title = 'Manhattan hotels with all-in totals';
-    const q = { engine: 'google_hotels', q: 'hotels in Manhattan, New York', check_in_date: nyc.out, check_out_date: nyc.back, adults: String(nyc.adults) };
-    const list = await serp({ ...q, rating: '8' });
-    const f = hotelFacts(list.properties);
-    const facts = [`${f.priced} of ${f.listed} hotels priced for these dates, ${f.allIn} give an explicit after-tax total`];
-    const inBudget = f.priceList.filter((p) => stayTotal(p).amount / 3 <= 300);
-    facts.push(`${inBudget.length} at or under $300 a night${f.allIn < f.priced ? ' (some totals may exclude tax)' : ', all-in'}`);
-    const pick = (inBudget[0] ?? f.priceList[0]);
-    let linked = 0;
-    if (pick?.property_token) {
-      const d = await serp({ ...q, property_token: pick.property_token });
-      const sellers = [...(d.featured_prices ?? []), ...(d.prices ?? [])];
-      linked = sellers.filter((s) => s.link).length;
-      facts.push(`Details for one hotel: ${sellers.length} sellers, ${linked} with a link, ${sellers.filter((s) => 'free_cancellation' in s).length} state cancellation`);
-    }
-    return result('nyc-hotels', title, f.priced >= 5 && f.allIn && linked ? 'pass' : f.priced ? 'warn' : 'fail', facts);
-  });
-
-  await check('villas', 'Mallorca villas for three with a pool', 'SERPAPI_API_KEY', async () => {
-    const r = await serp({ engine: 'google_hotels', q: 'villa with private pool Mallorca', vacation_rentals: 'true', bedrooms: '3',
-      check_in_date: '2027-09-10', check_out_date: spain.back, adults: String(spain.adults) });
-    const f = hotelFacts(r.properties);
-    const pool = f.priceList.filter((p) => /pool/i.test(JSON.stringify(p.amenities ?? []))).length;
-    return result('villas', 'Mallorca villas for three with a pool', f.priced >= 3 ? (pool ? 'pass' : 'warn') : 'fail',
-      [`${f.priced} priced rentals, ${pool} list a pool`, 'Three separate beds always needs a check on the listing itself']);
-  });
-
-  await check('explore', 'Open destination search from Chicago', 'SERPAPI_API_KEY', async () => {
-    const r = await serp({ engine: 'google_travel_explore', departure_id: 'ORD', travel_duration: '1', adults: '2' });
-    const d = r.destinations ?? [];
-    const both = d.filter((x) => Number.isFinite(x.flight_price) && Number.isFinite(x.hotel_price)).length;
-    return result('explore', 'Open destination search from Chicago', both ? 'pass' : d.length ? 'warn' : 'fail',
-      [`${d.length} destinations, ${both} with both flight and hotel prices`]);
-  });
-
-  await check('nuitee', 'Nuitee availability for Manhattan', 'NUITEE_API_KEY', async () => {
-    const title = 'Nuitee availability for Manhattan';
-    usage.nuitee += 1;
-    const f = nuiteeFacts(await http('https://api.liteapi.travel/v3.0/hotels/rates', {
-      method: 'POST', headers: { 'X-API-Key': env.NUITEE_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ cityName: 'New York', countryCode: 'US', checkin: nyc.out, checkout: nyc.back, currency: 'USD',
-        guestNationality: 'US', occupancies: [{ adults: nyc.adults, children: [] }], limit: 50, timeout: 10, starRating: [4, 4.5, 5] }),
-    }));
-    const facts = [`${f.hotels} hotels, ${f.rates} rates, ${f.priced} priced`, `${f.refundTerms} state refund terms, ${f.taxTerms} state tax terms`];
-    const sandbox = env.NUITEE_API_KEY.startsWith('sand');
-    if (sandbox) facts.push('This is a sandbox key, so these are test rates. A production key is needed for a real answer.');
-    return result('nuitee', title, !f.priced ? 'fail' : sandbox ? 'warn' : 'pass', facts);
-  });
-
-  // Two flight sources that do not use SerpApi. Each: four home airports, then Chicago to Barcelona and home from Mallorca.
-  async function flightSource(id, title, nycSearch, spainSearch) {
-    const facts = []; let airports = 0; let unlinked = 0;
-    for (const o of nyc.from) {
-      const { prices, carriers, missingLinks = 0 } = await nycSearch(o);
-      unlinked += missingLinks;
-      if (prices.length) airports += 1;
-      const google = byOrigin(two, [o])[o];
-      facts.push(prices.length
-        ? `${o}: ${prices.length} options, lowest ${usd(Math.min(...prices))} (${[...carriers].sort().join(', ')})${google ? `; Google Flights lowest ${usd(google.lowest)}` : ''}`
-        : `${o}: nothing found`);
-    }
-    if (unlinked) facts.push(`${unlinked} options had no booking link`);
-    const spainPrices = await spainSearch();
-    facts.push(spainPrices.length ? `Spain, in to Barcelona and out of Mallorca: ${spainPrices.length} options, lowest ${usd(Math.min(...spainPrices))}` : 'Spain, in to Barcelona and out of Mallorca: nothing found');
-    return result(id, title, airports === 4 && spainPrices.length ? 'pass' : airports ? 'warn' : 'fail', facts);
+  // ---------- Flights ----------
+  async function ignav(path, body) {
+    usage.ignav += 1;
+    return post(`https://ignav.com/api/fares/${path}`, { 'X-Api-Key': env.IGNAV_API_KEY }, body);
   }
+  const ignavFares = async (path, body) => ((await ignav(path, body)).itineraries ?? [])
+    .filter((x) => x.price?.currency === 'USD' && x.price.amount > 0)
+    .map((x) => ({ price: x.price.amount, id: x.ignav_id, carrier: x.outbound?.carrier ?? 'airline not stated' }));
+  const roundTrip = (origin, destination, out, back, adults) => ignavFares('round-trip', { origin, destination, departure_date: out, return_date: back, adults });
+  const best = {}; // lowest New York fare per airport from Ignav, to compare with Amadeus
 
-  await check('amadeus', 'Amadeus Travel Builder flights', 'AMADEUS_API_KEY', async () => {
+  await check('ignav', 'Ignav flights: New York from four airports, and Spain', 'IGNAV_API_KEY', async () => {
+    const facts = []; const byAirport = {};
+    for (const o of nyc.from) {
+      const fares = await roundTrip(o, 'NYC', nyc.out, nyc.back, nyc.adults);
+      byAirport[o] = fares;
+      best[o] = lowest(fares.map((f) => f.price));
+      facts.push(fares.length ? `${o}: ${fares.length} options, lowest ${usd(best[o])} (${[...new Set(fares.map((f) => f.carrier))].sort().join(', ')})` : `${o}: nothing found`);
+    }
+    const covered = nyc.from.filter((o) => byAirport[o].length);
+    let linked = false;
+    if (covered.length) {
+      const from = covered.includes('ORD') ? 'ORD' : covered[0];
+      const b = priceBasis(lowest((await roundTrip(from, 'NYC', nyc.out, nyc.back, 1)).map((f) => f.price)), best[from]);
+      facts.push(`Price covers: ${b.basis}${b.ratio ? ` (two adults cost ${b.ratio}x one)` : ''}`);
+      const pick = byAirport[from].reduce((a, c) => (c.price < a.price ? c : a));
+      const links = ((await ignav('booking-links', { ignav_id: pick.id }).catch(() => ({}))).booking_options ?? []).flatMap((g) => g.links ?? []).filter((l) => l.url);
+      linked = links.length > 0;
+      facts.push(linked ? `Booking links for the cheapest: ${links.length}, ${links.filter((l) => l.specificity === 'exact_flight').length} go to the exact flight` : 'No booking link for the cheapest option');
+    }
+    const open = await ignavFares('search', { adults: spain.adults, legs: [
+      { origin: 'ORD', destination: 'BCN', departure_date: spain.out }, { origin: 'PMI', destination: 'ORD', departure_date: spain.back }] });
+    facts.push(open.length ? `Into Barcelona, home from Mallorca, 3 adults: ${open.length} options, lowest ${usd(lowest(open.map((f) => f.price)))}` : 'Into Barcelona, home from Mallorca: nothing found');
+    return { status: covered.length === 4 && linked && open.length ? 'pass' : covered.length ? 'warn' : 'fail', facts };
+  });
+
+  await check('amadeus', 'Amadeus Travel Builder flights: the same trips', 'AMADEUS_API_KEY', async () => {
     const search = async (origins, destinations, dates, adults) => {
       usage.amadeus += 1;
       const qs = new URLSearchParams({ origins, destinations, dates, locale: 'en-US', flow: 'NETWORK', adults: String(adults), currency: 'USD' });
       const r = await http(`https://api.amadeus.com/api/v3/search/?${qs}`, { headers: { 'X-API-Key': env.AMADEUS_API_KEY } });
-      return (r.results ?? []).filter((x) => x.fare?.currency === 'USD' && x.fare.itinerary_price?.total_fare > 0);
+      return (r.results ?? []).filter((x) => x.fare?.currency === 'USD' && x.fare.itinerary_price?.total_fare > 0)
+        .map((x) => ({ price: x.fare.itinerary_price.total_fare, carrier: x.merchant, linked: Boolean(x.deep_link) }));
     };
-    return flightSource('amadeus', 'Amadeus Travel Builder flights', async (o) => {
+    const facts = []; let covered = 0;
+    for (const o of nyc.from) {
       const offers = await search(`${o}+,NYC`, `NYC,${o}+`, `${nyc.out},${nyc.back}`, nyc.adults);
-      return { prices: offers.map((x) => x.fare.itinerary_price.total_fare), carriers: new Set(offers.map((x) => x.merchant)), missingLinks: offers.filter((x) => !x.deep_link).length };
-    }, async () => (await search('ORD+,PMI', 'BCN,ORD+', `${spain.out},${spain.back}`, spain.adults)).map((x) => x.fare.itinerary_price.total_fare));
+      if (offers.length) covered += 1;
+      facts.push(offers.length
+        ? `${o}: ${offers.length} options, ${offers.filter((x) => x.linked).length} with a link, lowest ${usd(lowest(offers.map((x) => x.price)))} (${[...new Set(offers.map((x) => x.carrier))].sort().join(', ')})${best[o] ? `; Ignav lowest ${usd(best[o])}` : ''}`
+        : `${o}: nothing found`);
+    }
+    const open = await search('ORD+,PMI', 'BCN,ORD+', `${spain.out},${spain.back}`, spain.adults);
+    facts.push(open.length ? `Into Barcelona, home from Mallorca, 3 adults: ${open.length} options, lowest ${usd(lowest(open.map((x) => x.price)))}` : 'Into Barcelona, home from Mallorca: nothing found');
+    return { status: covered === 4 && open.length ? 'pass' : covered ? 'warn' : 'fail', facts };
   });
 
-  await check('ignav', 'Ignav flights', 'IGNAV_API_KEY', async () => {
-    const search = async (path, body) => {
-      usage.ignav += 1;
-      const r = await http(`https://ignav.com/api/fares/${path}`, {
-        method: 'POST', headers: { 'X-Api-Key': env.IGNAV_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body),
-      });
-      return (r.itineraries ?? []).filter((x) => x.price?.currency === 'USD' && x.price.amount > 0);
-    };
-    return flightSource('ignav', 'Ignav flights', async (o) => {
-      const offers = await search('round-trip', { origin: o, destination: 'NYC', departure_date: nyc.out, return_date: nyc.back, adults: nyc.adults });
-      return { prices: offers.map((x) => x.price.amount), carriers: new Set(offers.map((x) => x.outbound?.carrier).filter(Boolean)) };
-    }, async () => (await search('search', { adults: spain.adults, legs: [
-      { origin: 'ORD', destination: 'BCN', departure_date: spain.out }, { origin: 'PMI', destination: 'ORD', departure_date: spain.back }] })).map((x) => x.price.amount));
+  await check('discover', 'Open destination search from Chicago, by pricing a list of places', 'IGNAV_API_KEY', async () => {
+    const facts = []; let found = 0;
+    for (const to of discover.to) {
+      const low = lowest((await roundTrip(discover.from, to, discover.out, discover.back, discover.adults)).map((f) => f.price));
+      if (low) found += 1;
+      facts.push(low ? `${to}: from ${usd(low)}` : `${to}: nothing found`);
+    }
+    return { status: found === discover.to.length ? 'pass' : found ? 'warn' : 'fail', facts };
   });
 
+  // ---------- Places to stay ----------
+  const sandbox = Boolean(env.NUITEE_API_KEY?.startsWith('sand'));
+  const testKeyNote = 'This is a sandbox key, so these are test rates. Use a production key for a real answer.';
+  async function nuitee(body) {
+    usage.nuitee += 1;
+    return stays(await post('https://api.liteapi.travel/v3.0/hotels/rates', { 'X-API-Key': env.NUITEE_API_KEY },
+      { currency: 'USD', guestNationality: 'US', timeout: 10, maxRatesPerHotel: 5, ...body }));
+  }
+
+  await check('hotels', 'Manhattan hotels for the New York dates', 'NUITEE_API_KEY', async () => {
+    // Centre on Midtown so Brooklyn and Queens do not pad the count.
+    const found = await nuitee({ latitude: 40.7549, longitude: -73.984, radius: 5000, starRating: [4, 4.5, 5], limit: 200,
+      checkin: nyc.out, checkout: nyc.back, occupancies: [{ adults: nyc.adults, children: [] }] });
+    const allIn = found.filter((h) => h.cheapest.allIn);
+    const inBudget = allIn.filter((h) => h.cheapest.total / nyc.nights <= nyc.maxNight);
+    const facts = [`${found.length} hotels rated 4 stars or more have rates, ${allIn.length} with a clear all-in total`,
+      `${inBudget.length} at or under ${usd(nyc.maxNight)} a night all-in`,
+      `${found.filter((h) => h.rates.some((r) => r.refund === 'RFN')).length} offer a refundable rate`];
+    if (allIn.length) facts.push(`Lowest all-in: ${usd(lowest(allIn.map((h) => h.cheapest.total)) / nyc.nights)} a night`);
+    if (sandbox) facts.push(testKeyNote);
+    return { status: !found.length ? 'fail' : sandbox || allIn.length < 5 ? 'warn' : 'pass', facts, sandbox };
+  });
+
+  await check('villas', 'Mallorca villas and holiday homes for three', 'NUITEE_API_KEY', async () => {
+    const found = await nuitee({ latitude: 39.62, longitude: 2.98, radius: 55000, hotelTypeIds: VILLA_TYPES, limit: 500,
+      checkin: spain.villaIn, checkout: spain.back, occupancies: [{ adults: spain.adults, children: [] }] });
+    const facts = [`${found.length} properties have rates for three adults, ${spain.villaNights} nights`];
+    if (found.length) facts.push(`Lowest total ${usd(lowest(found.map((h) => h.cheapest.total)))}`, 'Pool and three separate beds are not confirmed by this search. Check each listing');
+    if (sandbox) facts.push(testKeyNote);
+    return { status: !found.length ? 'fail' : 'warn', facts };
+  });
+
+  // ---------- Web research ----------
   await check('web', 'Claude web research with real links', 'ANTHROPIC_API_KEY', async () => {
-    const title = 'Claude web research with real links';
     const a = await askClaude(env);
     usage.claudeUsd += a.costUsd;
     const { cited, invented } = checkLinks(a.text, a.urls);
     const facts = [`${a.searches} searches, ${a.urls.size} pages found, ${cited.length} links cited, about $${a.costUsd.toFixed(3)}`];
     if (invented.length) facts.push(`${invented.length} links were not in the search results. The app would reject these.`);
     if (a.stop !== 'end_turn') facts.push(`Stopped early: ${a.stop}`);
-    return result('web', title, !cited.length || a.stop !== 'end_turn' ? 'fail' : invented.length ? 'warn' : 'pass', facts);
+    return { status: !cited.length || a.stop !== 'end_turn' ? 'fail' : invented.length ? 'warn' : 'pass', facts };
   });
 
   return { results, usage, text: redact(report(results, usage, new Date().toISOString()), secrets) };
@@ -231,10 +178,9 @@ async function askClaudeLive(env) {
 }
 
 const PLAN = `This check will make, at most:
-  ${MAX_SERPAPI} SerpApi searches (of 250 free a month)
-  1 Nuitee hotel search (free)
-  5 Amadeus Travel Builder searches (free beta)
-  5 Ignav searches (of 1,000 free, once per account)
+  12 Ignav requests (of 1,000 free, once per account)
+  5 Amadeus Travel Builder searches (free beta, optional)
+  2 Nuitee searches (free)
   1 Claude question with up to 4 web searches per turn (expect well under $0.50)
 Checks whose key is missing from .env are skipped. Nothing is booked.`;
 

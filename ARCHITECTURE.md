@@ -16,7 +16,7 @@ flowchart LR
   W -->|"claim tasks, save offers"| S
   W --> P["Provider adapters"]
   W --> L["Claude API"]
-  P --> X["Amadeus, Ignav, SerpApi, Nuitee, Google, Frankfurter"]
+  P --> X["Ignav, Amadeus, Nuitee, Google, Frankfurter"]
   W -->|"alerts"| R["Resend"]
 ```
 
@@ -104,7 +104,7 @@ If a test set shows Sonnet 5.6 ($2 / $10) does the reasoning equally well, switc
 3. **Match equivalents.** Each offer gets an *equivalence key*. Prices are compared only within the same key.
    - Flight: airports, dates, cabin, party, bags, stops
    - Hotel: property, room class, dates, guests, meals, refundable or not, tax scope
-4. **Verify the finalists.** Re-price the top three flights and top five hotels at the booking-options step. Check the dates and party in the response match the request. Get a second provider's view where one exists.
+4. **Verify the finalists.** Re-price the top three flights and top five hotels at the booking-options step. Check the dates and party in the response match the request. Get a second flight provider's view where one exists, and a link to the hotel's own site.
 5. **Label.** Live, recently observed, estimate, unverified or unavailable.
 6. **Show disagreement.** If two sources differ by more than 5% for the same key, show both and the likely reason.
 
@@ -168,12 +168,12 @@ Rules the database itself enforces: money is whole cents; an offer needs a sourc
 | | Start | Heavier use |
 |---|---|---|
 | Claude, 10 / 25 runs | about $5 | about $13 |
-| SerpApi | $0 | $25 |
+| Ignav | $0 | under $1 |
 | Supabase | $0 | $0 |
 | Azure, Resend, Nuitee, Google, Frankfurter | $0 expected | $0 expected |
-| **Total** | **about $5** | **about $38** |
+| **Total** | **about $5** | **about $14** |
 
-SerpApi's paid plan becomes less likely with flights on Amadeus or Ignav. Supabase Pro ($25) *and* SerpApi Starter ($25) together with Claude pass $50, so take one at a time. Supabase Free [pauses after a week without enough activity](https://supabase.com/docs/guides/platform/free-project-pausing) and has no automatic backups. The worker's daily queries should keep it awake, but Supabase does not promise that. A weekly database export covers the backup gap.
+Supabase Pro ($25) would fit inside $50 if you want it. Supabase Free [pauses after a week without enough activity](https://supabase.com/docs/guides/platform/free-project-pausing) and has no automatic backups. The worker's daily queries should keep it awake, but Supabase does not promise that. A weekly database export covers the backup gap.
 
 ## Path to a commercial product
 

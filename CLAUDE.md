@@ -12,7 +12,8 @@ Read PROGRESS.md first. Update it, and any document your change makes wrong, in 
 - No code may buy, change or cancel a booking.
 - API keys stay server-side and out of Git, logs and error messages.
 - Reserve budget (`reserve_run_budget`) before every paid call. No unbounded loops.
-- SerpApi is approved for personal use only. It must refuse to run when `APP_MODE=commercial`.
+- SerpApi is dropped. Do not add it or another scraping reseller without asking Lavanya.
+- Ignav has not said where its data comes from. It must refuse to run when `APP_MODE=commercial`.
 - Do not save Google Places names, addresses, hours or reviews. Place IDs only.
 - Do not bypass logins, CAPTCHAs or member-only pages.
 
